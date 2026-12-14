@@ -13,8 +13,13 @@ set "DIR=%~dp0"
 set "LOG=%USERPROFILE%\Desktop\cai_loi.txt"
 set "LIST=%TEMP%\pm_list.txt"
 set "CHON=%TEMP%\pm_chon.txt"
+set "FULL=####################"
+set "EMPTY=...................."
 set /a FAILS=0
+set /a IDX=0
+set /a TOTAL=1
 set "NODES="
+set "LASTNODE="
 if exist "%LOG%" del "%LOG%"
 if exist "%CHON%" del "%CHON%"
 cd /d "%DIR%"
@@ -23,13 +28,7 @@ cd /d "%DIR%"
 where winget >nul 2>&1
 if %errorlevel% neq 0 call :getwinget
 where winget >nul 2>&1
-if %errorlevel% neq 0 (
-    echo.
-    echo [!] Khong tu cai duoc winget. Thu khoi dong lai may roi chay lai file nay,
-    echo     hoac cai "App Installer" trong Microsoft Store.
-    pause
-    exit /b
-)
+if %errorlevel% neq 0 goto :nowinget
 
 :: ===== Lay danh sach phan mem (cuoi file, cac dong bat dau bang ::D|) =====
 findstr /b /c:"::D|" "%~f0" > "%LIST%"
@@ -41,90 +40,109 @@ echo ==========================================
 choice /c AC /n /m "Chon A hoac C: "
 if errorlevel 2 goto :chon
 
+call :count "%LIST%"
 for /f "usebackq tokens=2 delims=|" %%i in ("%LIST%") do call :run "%%i"
 goto :saucai
 
 :chon
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$L=Join-Path $env:TEMP 'pm_list.txt'; $o=Join-Path $env:TEMP 'pm_chon.txt'; $i=Get-Content $L | ForEach-Object { $p=$_.Substring(4).Split('|'); [pscustomobject]@{Ten=$p[1];Nhom=$p[2];ID=$p[0]} }; $s=$i | Out-GridView -Title 'Chon phan mem can cai (Ctrl+A = chon het, Ctrl+Click = chon nhieu) roi bam OK' -PassThru; if($s){ $s | ForEach-Object { $_.ID } | Set-Content $o }"
-if not exist "%CHON%" (
-    echo Ban chua chon phan mem nao. Thoat.
-    pause
-    exit /b
-)
+if not exist "%CHON%" goto :khongchon
+call :count "%CHON%"
 for /f "usebackq delims=" %%i in ("%CHON%") do call :run "%%i"
 
 :saucai
-:: ===== Node.js (nhieu ban qua nvm-windows) =====
-if defined NODES (
+if defined NODES call :nodes
+
+:: ===== File offline =====
+if not exist "%DIR%installers\" goto :xongoff
+set /a OFFI=0
+set /a OFFN=0
+for /f %%c in ('dir /b "%DIR%installers\*.msi" "%DIR%installers\*.exe" 2^>nul ^| find /c /v ""') do set /a OFFN=%%c
+if %OFFN% gtr 0 (
     echo.
     echo ==========================================
-    echo  Cai Node.js qua nvm-windows: %NODES%
+    echo  Cai file offline trong thu muc installers: %OFFN% file
     echo ==========================================
-    call :inst CoreyButler.NVMforWindows
-    call :refreshpath
-    where nvm >nul 2>&1
-    if errorlevel 1 (
-        echo [!] Chua tim thay nvm. Mo CMD moi roi tu chay: nvm install ^<so ban^>
-        echo Node.js: chay nvm thu cong >> "%LOG%"
-        set /a FAILS+=1
-    ) else (
-        for %%v in (%NODES%) do (
-            call nvm install %%v
-            set "LASTNODE=%%v"
-        )
-        call nvm use %LASTNODE%
-    )
 )
+for %%F in ("%DIR%installers\*.msi") do call :offinst "%%F"
+for %%F in ("%DIR%installers\*.exe") do call :offinst "%%F"
+:xongoff
 
 echo.
+echo  [####################] 100%%  HOAN TAT
+title Cai xong 100%%
 echo ==========================================
-echo  Cai file offline trong thu muc "installers" (neu co)
-echo  UniKey va phan mem khong co tren winget bo vao day
-echo ==========================================
-if exist "%DIR%installers\" (
-    for %%F in ("%DIR%installers\*.msi") do (
-        echo [*] Dang cai %%~nxF ...
-        msiexec /i "%%F" /qn /norestart
-    )
-    for %%F in ("%DIR%installers\*.exe") do (
-        echo [*] Dang cai %%~nxF ...
-        start /wait "" "%%F" /S
-    )
-)
+if %FAILS% gtr 0 goto :colo
+echo  Cai xong het, khong loi!
+goto :xoa
 
+:colo
+echo  Co %FAILS% muc bi loi, xem danh sach tai: %LOG%
+type "%LOG%"
 echo.
-echo ==========================================
-if %FAILS% gtr 0 (
-    echo  Co %FAILS% muc bi loi, xem danh sach tai: %LOG%
-    type "%LOG%"
-    echo.
-    choice /c YN /m "Van xoa thu muc cai dat khong "
-    if errorlevel 2 (
-        echo Giu lai thu muc. Xong!
-        pause
-        exit /b
-    )
-) else (
-    echo  Cai xong het, khong loi!
-)
+choice /c YN /m "Van xoa thu muc cai dat khong "
+if errorlevel 2 goto :giulai
+
+:xoa
 echo  Dang xoa thu muc nay...
 echo ==========================================
 cd /d "%TEMP%"
 start "" /min cmd /c "timeout /t 3 >nul & rd /s /q "%DIR:~0,-1%""
 exit
 
+:giulai
+echo Giu lai thu muc. Xong!
+pause
+exit /b
+
+:khongchon
+echo Ban chua chon phan mem nao. Thoat.
+pause
+exit /b
+
+:nowinget
+echo.
+echo [!] Khong tu cai duoc winget. Thu khoi dong lai may roi chay lai file nay,
+echo     hoac cai "App Installer" trong Microsoft Store.
+pause
+exit /b
+
+:: ---------- dem so dong cua file -> TOTAL ----------
+:count
+set /a TOTAL=1
+for /f %%c in ('find /c /v "" ^< "%~1"') do set /a TOTAL=%%c
+if %TOTAL% lss 1 set /a TOTAL=1
+goto :eof
+
+:: ---------- hien thanh tien trinh tong ----------
+:progress
+set /a PCT=(IDX-1)*100/TOTAL
+set /a F=PCT/5
+set /a E=20-F
+call set "B1=%%FULL:~0,%F%%%"
+call set "B2=%%EMPTY:~0,%E%%%"
+echo.
+echo ------------------------------------------------------
+echo  [%IDX%/%TOTAL%]  [%B1%%B2%] %PCT%%%
+echo  Dang xu ly: %~1
+echo ------------------------------------------------------
+title [%IDX%/%TOTAL%] %PCT%%% - %~1
+goto :eof
+
 :run
+set /a IDX+=1
 set "X=%~1"
+call :progress "%X%"
 if "%X:~0,5%"=="node:" goto :addnode
 call :inst %X%
 goto :eof
 :addnode
+echo     (Node.js se duoc cai sau cung qua nvm)
 set "NODES=%NODES% %X:~5%"
 goto :eof
 
 :inst
-echo.
-echo [*] Dang cai %~1 ...
+echo [*] Dang cai %~1 ... (winget se hien thanh tai %% o duoi)
 winget install --id %~1 -e --source winget --silent --accept-package-agreements --accept-source-agreements
 set "RC=%errorlevel%"
 if "%RC%"=="0" goto :eof
@@ -134,16 +152,60 @@ echo %~1 >> "%LOG%"
 set /a FAILS+=1
 goto :eof
 
+:nodes
+echo.
+echo ==========================================
+echo  Cai Node.js qua nvm-windows: %NODES%
+echo ==========================================
+call :inst CoreyButler.NVMforWindows
+call :refreshpath
+where nvm >nul 2>&1
+if errorlevel 1 goto :nvmmissing
+for %%v in (%NODES%) do call :nvmone %%v
+call nvm use %LASTNODE%
+goto :eof
+:nvmone
+echo.
+echo [Node] Dang cai Node.js %1 ...
+call nvm install %1
+set "LASTNODE=%1"
+goto :eof
+:nvmmissing
+echo [!] Chua tim thay nvm. Mo CMD moi roi tu chay: nvm install ^<so ban^>
+echo Node.js: chay nvm thu cong >> "%LOG%"
+set /a FAILS+=1
+goto :eof
+
+:offinst
+set /a OFFI+=1
+echo.
+echo [%OFFI%/%OFFN%] Dang cai %~nx1 ...
+title [%OFFI%/%OFFN%] Offline: %~nx1
+if /i "%~x1"==".msi" goto :offmsi
+start /wait "" "%~1" /S
+goto :eof
+:offmsi
+msiexec /i "%~1" /qn /norestart
+goto :eof
+
 :getwinget
 echo.
-echo [*] May chua co winget, dang tu cai (can mang, mat vai phut)...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; try { Install-PackageProvider -Name NuGet -Force | Out-Null; Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null; Repair-WinGetPackageManager -AllUsers } catch { Write-Host $_ }"
+echo [Winget   0%%] May chua co winget, dang tu cai (can mang, mat vai phut)...
+echo [Winget  10%%] Cach 1: cai qua PowerShell, cho thanh tien trinh ben duoi...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Install-PackageProvider -Name NuGet -Force | Out-Null; Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null; Repair-WinGetPackageManager -AllUsers } catch { Write-Host $_ }"
 call :refreshpath
 where winget >nul 2>&1
-if %errorlevel%==0 goto :eof
-echo [*] Thu cach 2: tai App Installer truc tiep...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; try { $f=Join-Path $env:TEMP 'winget.msixbundle'; Invoke-WebRequest https://aka.ms/getwinget -OutFile $f; Add-AppxPackage $f -ForceApplicationShutdown } catch { Write-Host $_ }"
+if %errorlevel%==0 goto :wgok
+echo.
+echo [Winget  50%%] Cach 1 khong duoc. Cach 2: tai truc tiep App Installer (hien %% tai)...
+curl.exe -L --progress-bar -o "%TEMP%\winget.msixbundle" https://aka.ms/getwinget
+echo [Winget  80%%] Dang cai goi App Installer...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Add-AppxPackage (Join-Path $env:TEMP 'winget.msixbundle') -ForceApplicationShutdown } catch { Write-Host $_ }"
 call :refreshpath
+where winget >nul 2>&1
+if %errorlevel% neq 0 goto :eof
+:wgok
+echo [Winget 100%%] Da co winget.
 goto :eof
 
 :refreshpath
