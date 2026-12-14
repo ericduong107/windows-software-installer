@@ -33,19 +33,10 @@ if %errorlevel% neq 0 goto :nowinget
 :: ===== Lay danh sach phan mem (cuoi file, cac dong bat dau bang ::D|) =====
 findstr /b /c:"::D|" "%~f0" > "%LIST%"
 
-echo ==========================================
-echo  A = Cai TAT CA phan mem trong danh sach
-echo  C = CHON phan mem can cai (hien bang co o tick)
-echo ==========================================
-choice /c AC /n /m "Chon A hoac C: "
-if errorlevel 2 goto :chon
-
-call :count "%LIST%"
-for /f "usebackq tokens=2 delims=|" %%i in ("%LIST%") do call :run "%%i"
-goto :saucai
-
-:chon
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$L=Join-Path $env:TEMP 'pm_list.txt'; $o=Join-Path $env:TEMP 'pm_chon.txt'; $i=Get-Content $L | ForEach-Object { $p=$_.Substring(4).Split('|'); [pscustomobject]@{Ten=$p[1];Nhom=$p[2];ID=$p[0]} }; $s=$i | Out-GridView -Title 'Chon phan mem can cai (Ctrl+A = chon het, Ctrl+Click = chon nhieu) roi bam OK' -PassThru; if($s){ $s | ForEach-Object { $_.ID } | Set-Content $o }"
+:: ===== Bang chon phan mem (mac dinh tick het, bo tick cai nao khong can) =====
+findstr /b /c:"::P|" "%~f0" > "%TEMP%\pm_gui_raw.txt"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-Content (Join-Path $env:TEMP 'pm_gui_raw.txt') | ForEach-Object { $_.Substring(4) } | Set-Content (Join-Path $env:TEMP 'pm_gui.ps1')"
+powershell -NoProfile -ExecutionPolicy Bypass -STA -File "%TEMP%\pm_gui.ps1"
 if not exist "%CHON%" goto :khongchon
 call :count "%CHON%"
 for /f "usebackq delims=" %%i in ("%CHON%") do call :run "%%i"
@@ -142,7 +133,7 @@ set "NODES=%NODES% %X:~5%"
 goto :eof
 
 :inst
-echo [*] Dang cai %~1 ... (winget se hien thanh tai %% o duoi)
+echo [*] Dang cai %~1 ... (winget se hien thanh tai % o duoi)
 winget install --id %~1 -e --source winget --silent --accept-package-agreements --accept-source-agreements
 set "RC=%errorlevel%"
 if "%RC%"=="0" goto :eof
@@ -268,3 +259,107 @@ goto :eof
 ::D|EclipseFoundation.EclipseIDE|Eclipse IDE|Lap trinh
 ::D|Microsoft.VisualStudioCode|VS Code|Lap trinh
 ::D|Anysphere.Cursor|Cursor|Lap trinh
+:: ============ GIAO DIEN CHON (PowerShell): cac dong ::P| ============
+::P|Add-Type -AssemblyName System.Windows.Forms
+::P|Add-Type -AssemblyName System.Drawing
+::P|[System.Windows.Forms.Application]::EnableVisualStyles()
+::P|$L = Join-Path $env:TEMP 'pm_list.txt'
+::P|$O = Join-Path $env:TEMP 'pm_chon.txt'
+::P|if (Test-Path $O) { Remove-Item $O -Force }
+::P|$script:busy = $false
+::P|
+::P|$form = New-Object System.Windows.Forms.Form
+::P|$form.Text = 'Chon phan mem can cai'
+::P|$form.ClientSize = New-Object System.Drawing.Size(624, 690)
+::P|$form.StartPosition = 'CenterScreen'
+::P|$form.TopMost = $true
+::P|$form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+::P|
+::P|$chkAll = New-Object System.Windows.Forms.CheckBox
+::P|$chkAll.Text = 'Chon tat ca / Bo chon tat ca'
+::P|$chkAll.AutoSize = $true
+::P|$chkAll.Checked = $true
+::P|$chkAll.Location = New-Object System.Drawing.Point(14, 12)
+::P|
+::P|$lbl = New-Object System.Windows.Forms.Label
+::P|$lbl.AutoSize = $true
+::P|$lbl.Location = New-Object System.Drawing.Point(430, 14)
+::P|$lbl.Anchor = 'Top,Right'
+::P|
+::P|$lv = New-Object System.Windows.Forms.ListView
+::P|$lv.View = 'Details'
+::P|$lv.CheckBoxes = $true
+::P|$lv.FullRowSelect = $true
+::P|$lv.ShowGroups = $true
+::P|$lv.Location = New-Object System.Drawing.Point(12, 40)
+::P|$lv.Size = New-Object System.Drawing.Size(600, 590)
+::P|$lv.Anchor = 'Top,Bottom,Left,Right'
+::P|[void]$lv.Columns.Add('Phan mem', 300)
+::P|[void]$lv.Columns.Add('Nhom', 150)
+::P|[void]$lv.Columns.Add('ID winget', 130)
+::P|
+::P|$groups = @{}
+::P|Get-Content $L | ForEach-Object {
+::P|    $p = $_.Substring(4).Split('|')
+::P|    $g = $p[2]
+::P|    if (-not $groups.ContainsKey($g)) {
+::P|        $grp = New-Object System.Windows.Forms.ListViewGroup($g, $g)
+::P|        $groups[$g] = $grp
+::P|        [void]$lv.Groups.Add($grp)
+::P|    }
+::P|    $it = New-Object System.Windows.Forms.ListViewItem($p[1])
+::P|    [void]$it.SubItems.Add($g)
+::P|    [void]$it.SubItems.Add($p[0])
+::P|    $it.Tag = $p[0]
+::P|    $it.Group = $groups[$g]
+::P|    $it.Checked = $true
+::P|    [void]$lv.Items.Add($it)
+::P|}
+::P|
+::P|function UpdateCount {
+::P|    $n = $lv.CheckedItems.Count
+::P|    $lbl.Text = "Da chon: $n / $($lv.Items.Count)"
+::P|    $script:busy = $true
+::P|    $chkAll.Checked = ($n -eq $lv.Items.Count)
+::P|    $script:busy = $false
+::P|}
+::P|
+::P|$chkAll.Add_CheckedChanged({
+::P|    if (-not $script:busy) {
+::P|        $script:busy = $true
+::P|        foreach ($i in $lv.Items) { $i.Checked = $chkAll.Checked }
+::P|        $script:busy = $false
+::P|        UpdateCount
+::P|    }
+::P|})
+::P|$lv.Add_ItemChecked({ if (-not $script:busy) { UpdateCount } })
+::P|
+::P|$ok = New-Object System.Windows.Forms.Button
+::P|$ok.Text = 'Cai dat'
+::P|$ok.Size = New-Object System.Drawing.Size(120, 32)
+::P|$ok.Location = New-Object System.Drawing.Point(370, 645)
+::P|$ok.Anchor = 'Bottom,Right'
+::P|$ok.Add_Click({
+::P|    $ids = @()
+::P|    foreach ($i in $lv.CheckedItems) { $ids += $i.Tag }
+::P|    if ($ids.Count -eq 0) {
+::P|        [void][System.Windows.Forms.MessageBox]::Show('Ban chua tick phan mem nao.')
+::P|        return
+::P|    }
+::P|    $ids | Set-Content $O -Encoding ASCII
+::P|    $form.DialogResult = 'OK'
+::P|    $form.Close()
+::P|})
+::P|
+::P|$cancel = New-Object System.Windows.Forms.Button
+::P|$cancel.Text = 'Huy'
+::P|$cancel.Size = New-Object System.Drawing.Size(110, 32)
+::P|$cancel.Location = New-Object System.Drawing.Point(502, 645)
+::P|$cancel.Anchor = 'Bottom,Right'
+::P|$cancel.DialogResult = 'Cancel'
+::P|
+::P|$form.AcceptButton = $ok
+::P|$form.CancelButton = $cancel
+::P|$form.Controls.AddRange(@($chkAll, $lbl, $lv, $ok, $cancel))
+::P|UpdateCount
+::P|[void]$form.ShowDialog()
