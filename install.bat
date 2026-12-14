@@ -11,10 +11,15 @@ if %errorlevel% neq 0 (
 
 set "DIR=%~dp0"
 set "LOG=%USERPROFILE%\Desktop\cai_loi.txt"
+set "LIST=%TEMP%\pm_list.txt"
+set "CHON=%TEMP%\pm_chon.txt"
 set /a FAILS=0
+set "NODES="
 if exist "%LOG%" del "%LOG%"
+if exist "%CHON%" del "%CHON%"
 cd /d "%DIR%"
 
+:: ===== Kiem tra / tu cai winget =====
 where winget >nul 2>&1
 if %errorlevel% neq 0 call :getwinget
 where winget >nul 2>&1
@@ -26,103 +31,55 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
+:: ===== Lay danh sach phan mem (cuoi file, cac dong bat dau bang ::D|) =====
+findstr /b /c:"::D|" "%~f0" > "%LIST%"
+
 echo ==========================================
-echo  PHAN 1: Cai bang winget
-echo  Muon bo phan mem nao thi them :: dau dong
+echo  A = Cai TAT CA phan mem trong danh sach
+echo  C = CHON phan mem can cai (hien bang co o tick)
 echo ==========================================
+choice /c AC /n /m "Chon A hoac C: "
+if errorlevel 2 goto :chon
 
-:: ---- Trinh duyet ----
-call :inst Google.Chrome
-call :inst CocCoc.CocCoc
-call :inst Brave.Brave
-call :inst Opera.Opera
+for /f "usebackq tokens=2 delims=|" %%i in ("%LIST%") do call :run "%%i"
+goto :saucai
 
-:: ---- Lien lac ----
-call :inst VNG.ZaloPC
-call :inst Zoom.Zoom
-call :inst Discord.Discord
-call :inst Telegram.TelegramDesktop
+:chon
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$L=Join-Path $env:TEMP 'pm_list.txt'; $o=Join-Path $env:TEMP 'pm_chon.txt'; $i=Get-Content $L | ForEach-Object { $p=$_.Substring(4).Split('|'); [pscustomobject]@{Ten=$p[1];Nhom=$p[2];ID=$p[0]} }; $s=$i | Out-GridView -Title 'Chon phan mem can cai (Ctrl+A = chon het, Ctrl+Click = chon nhieu) roi bam OK' -PassThru; if($s){ $s | ForEach-Object { $_.ID } | Set-Content $o }"
+if not exist "%CHON%" (
+    echo Ban chua chon phan mem nao. Thoat.
+    pause
+    exit /b
+)
+for /f "usebackq delims=" %%i in ("%CHON%") do call :run "%%i"
 
-:: ---- Tien ich he thong / phan cung ----
-call :inst REALiX.HWiNFO
-call :inst CPUID.CPU-Z
-call :inst Piriform.CCleaner
-call :inst Avast.AvastFreeAntivirus
-call :inst RARLab.WinRAR
-call :inst 7zip.7zip
-call :inst LocalSend.LocalSend
-
-:: ---- Remote ----
-call :inst AnyDeskSoftwareGmbH.AnyDesk
-call :inst TeamViewer.TeamViewer
-
-:: ---- Mat khau / AI / viet lach ----
-call :inst AgileBits.1Password
-call :inst Bitwarden.Bitwarden
-call :inst OpenAI.ChatGPT
-call :inst Anthropic.Claude
-call :inst Grammarly.Grammarly
-
-:: ---- Media ----
-call :inst VideoLAN.VLC
-call :inst CodecGuide.K-LiteCodecPack.Standard
-call :inst Spotify.Spotify
-call :inst OBSProject.OBSStudio
-call :inst HandBrake.HandBrake
-call :inst BlackmagicDesign.DaVinciResolve
-
-:: ---- Do hoa ----
-call :inst KDE.Krita
-call :inst BlenderFoundation.Blender
-call :inst GIMP.GIMP.3
-call :inst Inkscape.Inkscape
-call :inst FastStone.Viewer
-
-:: ---- Luu tru / van phong ----
-call :inst Dropbox.Dropbox
-call :inst Microsoft.OneDrive
-call :inst Foxit.FoxitReader
-call :inst TheDocumentFoundation.LibreOffice
-call :inst JGraph.Draw
-call :inst MiKTeX.MiKTeX
-
-:: ---- Lap trinh ----
-call :inst Git.Git
-call :inst GitHub.GitHubDesktop
-call :inst CoreyButler.NVMforWindows
-call :inst TimKosse.FileZilla.Client
-call :inst Notepad++.Notepad++
-call :inst SublimeHQ.SublimeText.4
-call :inst EclipseAdoptium.Temurin.21.JDK
-call :inst EclipseFoundation.EclipseIDE
-call :inst Microsoft.VisualStudioCode
-call :inst Anysphere.Cursor
-
-echo.
-echo ==========================================
-echo  Cai nhieu ban Node.js qua nvm-windows
-echo ==========================================
-:: nap lai PATH
-call :refreshpath
-where nvm >nul 2>&1
-if %errorlevel%==0 (
-    :: neu khong chay duoc ban chi ghi so (vd 20), thay bang so day du nhu 20.18.0
-    call nvm install 16.20.2
-    call nvm install 20
-    call nvm install 22
-    call nvm install 24
-    call nvm install 26
-    call nvm use 24
-) else (
-    echo [!] Chua tim thay nvm. Mo CMD moi roi tu chay: nvm install 16.20.2 ^& nvm install 20 ^& nvm install 22 ^& nvm install 24 ^& nvm install 26
-    echo Node.js: chay nvm thu cong >> "%LOG%"
-    set /a FAILS+=1
+:saucai
+:: ===== Node.js (nhieu ban qua nvm-windows) =====
+if defined NODES (
+    echo.
+    echo ==========================================
+    echo  Cai Node.js qua nvm-windows: %NODES%
+    echo ==========================================
+    call :inst CoreyButler.NVMforWindows
+    call :refreshpath
+    where nvm >nul 2>&1
+    if errorlevel 1 (
+        echo [!] Chua tim thay nvm. Mo CMD moi roi tu chay: nvm install ^<so ban^>
+        echo Node.js: chay nvm thu cong >> "%LOG%"
+        set /a FAILS+=1
+    ) else (
+        for %%v in (%NODES%) do (
+            call nvm install %%v
+            set "LASTNODE=%%v"
+        )
+        call nvm use %LASTNODE%
+    )
 )
 
 echo.
 echo ==========================================
-echo  PHAN 2: Cai file offline trong thu muc "installers"
-echo  (UniKey va cac phan mem khong co tren winget bo vao day)
+echo  Cai file offline trong thu muc "installers" (neu co)
+echo  UniKey va phan mem khong co tren winget bo vao day
 echo ==========================================
 if exist "%DIR%installers\" (
     for %%F in ("%DIR%installers\*.msi") do (
@@ -156,6 +113,15 @@ cd /d "%TEMP%"
 start "" /min cmd /c "timeout /t 3 >nul & rd /s /q "%DIR:~0,-1%""
 exit
 
+:run
+set "X=%~1"
+if "%X:~0,5%"=="node:" goto :addnode
+call :inst %X%
+goto :eof
+:addnode
+set "NODES=%NODES% %X:~5%"
+goto :eof
+
 :inst
 echo.
 echo [*] Dang cai %~1 ...
@@ -185,3 +151,58 @@ for /f "delims=" %%p in ('powershell -NoProfile -Command "[Environment]::GetEnvi
 set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
 for /d %%d in ("%ProgramFiles%\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe") do set "PATH=%%d;%PATH%"
 goto :eof
+
+:: ============ DANH SACH PHAN MEM: ::D|ID winget|Ten hien thi|Nhom ============
+::D|Google.Chrome|Google Chrome|Trinh duyet
+::D|CocCoc.CocCoc|Coc Coc|Trinh duyet
+::D|Brave.Brave|Brave|Trinh duyet
+::D|Opera.Opera|Opera|Trinh duyet
+::D|VNG.ZaloPC|Zalo|Lien lac
+::D|Zoom.Zoom|Zoom|Lien lac
+::D|Discord.Discord|Discord|Lien lac
+::D|Telegram.TelegramDesktop|Telegram|Lien lac
+::D|REALiX.HWiNFO|HWiNFO|He thong
+::D|CPUID.CPU-Z|CPU-Z|He thong
+::D|Piriform.CCleaner|CCleaner|He thong
+::D|Avast.AvastFreeAntivirus|Avast Free Antivirus|He thong
+::D|RARLab.WinRAR|WinRAR|He thong
+::D|7zip.7zip|7-Zip|He thong
+::D|LocalSend.LocalSend|LocalSend|He thong
+::D|AnyDeskSoftwareGmbH.AnyDesk|AnyDesk|Remote
+::D|TeamViewer.TeamViewer|TeamViewer|Remote
+::D|AgileBits.1Password|1Password|Mat khau / AI
+::D|Bitwarden.Bitwarden|Bitwarden|Mat khau / AI
+::D|OpenAI.ChatGPT|ChatGPT|Mat khau / AI
+::D|Anthropic.Claude|Claude|Mat khau / AI
+::D|Grammarly.Grammarly|Grammarly|Mat khau / AI
+::D|VideoLAN.VLC|VLC|Media
+::D|CodecGuide.K-LiteCodecPack.Standard|K-Lite Codec Pack|Media
+::D|Spotify.Spotify|Spotify|Media
+::D|OBSProject.OBSStudio|OBS Studio|Media
+::D|HandBrake.HandBrake|HandBrake|Media
+::D|BlackmagicDesign.DaVinciResolve|DaVinci Resolve (nang)|Media
+::D|KDE.Krita|Krita|Do hoa
+::D|BlenderFoundation.Blender|Blender|Do hoa
+::D|GIMP.GIMP.3|GIMP|Do hoa
+::D|Inkscape.Inkscape|Inkscape|Do hoa
+::D|FastStone.Viewer|FastStone Image Viewer|Do hoa
+::D|Dropbox.Dropbox|Dropbox|Luu tru / Van phong
+::D|Microsoft.OneDrive|OneDrive|Luu tru / Van phong
+::D|Foxit.FoxitReader|Foxit Reader|Luu tru / Van phong
+::D|TheDocumentFoundation.LibreOffice|LibreOffice|Luu tru / Van phong
+::D|JGraph.Draw|draw.io|Luu tru / Van phong
+::D|MiKTeX.MiKTeX|MiKTeX|Luu tru / Van phong
+::D|Git.Git|Git|Lap trinh
+::D|GitHub.GitHubDesktop|GitHub Desktop|Lap trinh
+::D|node:16.20.2|Node.js 16.20.2 (qua nvm)|Lap trinh
+::D|node:20|Node.js 20 (qua nvm)|Lap trinh
+::D|node:22|Node.js 22 (qua nvm)|Lap trinh
+::D|node:24|Node.js 24 (qua nvm)|Lap trinh
+::D|node:26|Node.js 26 (qua nvm)|Lap trinh
+::D|TimKosse.FileZilla.Client|FileZilla|Lap trinh
+::D|Notepad++.Notepad++|Notepad++|Lap trinh
+::D|SublimeHQ.SublimeText.4|Sublime Text 4|Lap trinh
+::D|EclipseAdoptium.Temurin.21.JDK|Java JDK 21 (cho Eclipse)|Lap trinh
+::D|EclipseFoundation.EclipseIDE|Eclipse IDE|Lap trinh
+::D|Microsoft.VisualStudioCode|VS Code|Lap trinh
+::D|Anysphere.Cursor|Cursor|Lap trinh
