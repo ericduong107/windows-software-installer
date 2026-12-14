@@ -71,18 +71,20 @@ goto :xoa
 echo  Co %FAILS% muc bi loi, xem danh sach tai: %LOG%
 type "%LOG%"
 echo.
-choice /c YN /m "Van xoa thu muc cai dat khong "
+choice /c YN /m "Van xoa file install.bat khong "
 if errorlevel 2 goto :giulai
 
 :xoa
-echo  Dang xoa thu muc nay...
+echo  Dang xoa file install.bat (thu muc chua no giu nguyen)...
 echo ==========================================
-cd /d "%TEMP%"
-start "" /min cmd /c "timeout /t 3 >nul & rd /s /q "%DIR:~0,-1%""
-exit
+del /f /q "%LIST%" "%CHON%" "%TEMP%\pm_gui_raw.txt" "%TEMP%\pm_gui.ps1" 2>nul
+echo.
+echo Bam phim bat ky de ket thuc...
+pause >nul
+(goto) 2>nul & del /f /q "%~f0" & exit
 
 :giulai
-echo Giu lai thu muc. Xong!
+echo Giu lai file install.bat. Xong!
 pause
 exit /b
 
