@@ -71,11 +71,11 @@ goto :xoa
 echo  Co %FAILS% muc bi loi, xem danh sach tai: %LOG%
 type "%LOG%"
 echo.
-choice /c YN /m "Van xoa file install.bat khong "
+choice /c YN /m "Van xoa file CaiPhanMem.bat khong "
 if errorlevel 2 goto :giulai
 
 :xoa
-echo  Dang xoa file install.bat (thu muc chua no giu nguyen)...
+echo  Dang xoa file CaiPhanMem.bat (thu muc chua no giu nguyen)...
 echo ==========================================
 del /f /q "%LIST%" "%CHON%" "%TEMP%\pm_gui_raw.txt" "%TEMP%\pm_gui.ps1" 2>nul
 echo.
@@ -84,7 +84,7 @@ pause >nul
 (goto) 2>nul & del /f /q "%~f0" & exit
 
 :giulai
-echo Giu lai file install.bat. Xong!
+echo Giu lai file CaiPhanMem.bat. Xong!
 pause
 exit /b
 
@@ -127,7 +127,11 @@ set /a IDX+=1
 set "X=%~1"
 call :progress "%X%"
 if "%X:~0,5%"=="node:" goto :addnode
+if "%X:~0,7%"=="custom:" goto :custom
 call :inst %X%
+goto :eof
+:custom
+if "%X%"=="custom:unikey" call :unikey
 goto :eof
 :addnode
 echo     (Node.js se duoc cai sau cung qua nvm)
@@ -142,6 +146,22 @@ if "%RC%"=="0" goto :eof
 if "%RC%"=="-1978335189" goto :eof
 echo     [!] Loi: %~1
 echo %~1 >> "%LOG%"
+set /a FAILS+=1
+goto :eof
+
+:unikey
+echo [*] Dang tai UniKey tu unikey.org (hien %% tai ben duoi)...
+curl.exe -L --progress-bar -o "%TEMP%\unikey.zip" https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip
+if errorlevel 1 goto :unikeyloi
+echo [*] Dang giai nen vao Program Files\UniKey va tao shortcut...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=Join-Path $env:ProgramFiles 'UniKey'; Expand-Archive -Path (Join-Path $env:TEMP 'unikey.zip') -DestinationPath $d -Force; $e=Get-ChildItem $d -Recurse -Filter 'UniKeyNT.exe' | Select-Object -First 1; if(-not $e){exit 1}; $w=New-Object -ComObject WScript.Shell; foreach($t in @([Environment]::GetFolderPath('CommonDesktopDirectory'),[Environment]::GetFolderPath('CommonPrograms'))){ $s=$w.CreateShortcut((Join-Path $t 'UniKey.lnk')); $s.TargetPath=$e.FullName; $s.WorkingDirectory=$e.DirectoryName; $s.Save() }"
+if errorlevel 1 goto :unikeyloi
+del /f /q "%TEMP%\unikey.zip" 2>nul
+echo     Da cai UniKey. Mo bang shortcut UniKey ngoai Desktop.
+goto :eof
+:unikeyloi
+echo     [!] Loi: UniKey
+echo custom:unikey >> "%LOG%"
 set /a FAILS+=1
 goto :eof
 
@@ -223,6 +243,7 @@ goto :eof
 ::D|RARLab.WinRAR|WinRAR|He thong
 ::D|7zip.7zip|7-Zip|He thong
 ::D|LocalSend.LocalSend|LocalSend|He thong
+::D|custom:unikey|UniKey (tai tu unikey.org)|He thong
 ::D|AnyDeskSoftwareGmbH.AnyDesk|AnyDesk|Remote
 ::D|TeamViewer.TeamViewer|TeamViewer|Remote
 ::D|AgileBits.1Password|1Password|Mat khau / AI
