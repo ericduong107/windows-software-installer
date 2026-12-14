@@ -16,8 +16,12 @@ if exist "%LOG%" del "%LOG%"
 cd /d "%DIR%"
 
 where winget >nul 2>&1
+if %errorlevel% neq 0 call :getwinget
+where winget >nul 2>&1
 if %errorlevel% neq 0 (
-    echo Khong tim thay winget. Hay cap nhat "App Installer" trong Microsoft Store roi chay lai.
+    echo.
+    echo [!] Khong tu cai duoc winget. Thu khoi dong lai may roi chay lai file nay,
+    echo     hoac cai "App Installer" trong Microsoft Store.
     pause
     exit /b
 )
@@ -98,9 +102,8 @@ echo.
 echo ==========================================
 echo  Cai nhieu ban Node.js qua nvm-windows
 echo ==========================================
-:: nap lai PATH va bien moi truong cua nvm
-for /f "tokens=2*" %%a in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v Path 2^>nul') do set "PATH=%%b;%PATH%"
-for /f "tokens=2*" %%a in ('reg query "HKCU\Environment" /v Path 2^>nul') do set "PATH=%%b;%PATH%"
+:: nap lai PATH
+call :refreshpath
 where nvm >nul 2>&1
 if %errorlevel%==0 (
     :: neu khong chay duoc ban chi ghi so (vd 20), thay bang so day du nhu 20.18.0
@@ -163,4 +166,22 @@ if "%RC%"=="-1978335189" goto :eof
 echo     [!] Loi: %~1
 echo %~1 >> "%LOG%"
 set /a FAILS+=1
+goto :eof
+
+:getwinget
+echo.
+echo [*] May chua co winget, dang tu cai (can mang, mat vai phut)...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; try { Install-PackageProvider -Name NuGet -Force | Out-Null; Install-Module Microsoft.WinGet.Client -Force -Repository PSGallery | Out-Null; Repair-WinGetPackageManager -AllUsers } catch { Write-Host $_ }"
+call :refreshpath
+where winget >nul 2>&1
+if %errorlevel%==0 goto :eof
+echo [*] Thu cach 2: tai App Installer truc tiep...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ProgressPreference='SilentlyContinue'; try { $f=Join-Path $env:TEMP 'winget.msixbundle'; Invoke-WebRequest https://aka.ms/getwinget -OutFile $f; Add-AppxPackage $f -ForceApplicationShutdown } catch { Write-Host $_ }"
+call :refreshpath
+goto :eof
+
+:refreshpath
+for /f "delims=" %%p in ('powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')"') do set "PATH=%%p;%PATH%"
+set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
+for /d %%d in ("%ProgramFiles%\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe") do set "PATH=%%d;%PATH%"
 goto :eof
