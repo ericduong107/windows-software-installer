@@ -132,6 +132,7 @@ call :inst %X%
 goto :eof
 :custom
 if "%X%"=="custom:unikey" call :unikey
+if "%X%"=="custom:chrome" call :chrome
 goto :eof
 :addnode
 echo     (Node.js se duoc cai sau cung qua nvm)
@@ -162,6 +163,22 @@ goto :eof
 :unikeyloi
 echo     [!] Loi: UniKey
 echo custom:unikey >> "%LOG%"
+set /a FAILS+=1
+goto :eof
+
+:chrome
+echo [*] Dang tai Google Chrome (ban MSI tu Google, hien %% tai ben duoi)...
+curl.exe -L --progress-bar -o "%TEMP%\chrome.msi" https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi
+if errorlevel 1 goto :chromeloi
+echo [*] Dang cai Google Chrome...
+msiexec /i "%TEMP%\chrome.msi" /qn /norestart
+set "RC=%errorlevel%"
+del /f /q "%TEMP%\chrome.msi" 2>nul
+if "%RC%"=="0" goto :eof
+if "%RC%"=="3010" goto :eof
+:chromeloi
+echo     [!] Loi: Google Chrome
+echo custom:chrome >> "%LOG%"
 set /a FAILS+=1
 goto :eof
 
@@ -228,7 +245,7 @@ for /d %%d in ("%ProgramFiles%\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__
 goto :eof
 
 :: ============ DANH SACH PHAN MEM: ::D|ID winget|Ten hien thi|Nhom ============
-::D|Google.Chrome|Google Chrome|Trinh duyet
+::D|custom:chrome|Google Chrome (tai MSI tu Google)|Trinh duyet
 ::D|CocCoc.CocCoc|Coc Coc|Trinh duyet
 ::D|Brave.Brave|Brave|Trinh duyet
 ::D|Opera.Opera|Opera|Trinh duyet
