@@ -9,6 +9,11 @@ if %errorlevel% neq 0 (
     exit /b
 )
 
+:: ===== Tat QuickEdit (click chuot vao cua so se lam script bi dung cho den khi bam Enter) =====
+findstr /b /c:"::Q|" "%~f0" > "%TEMP%\pm_qe_raw.txt"
+powershell -NoProfile -Command "Get-Content (Join-Path $env:TEMP 'pm_qe_raw.txt') | ForEach-Object { $_.Substring(4) } | Set-Content (Join-Path $env:TEMP 'pm_qe.ps1')"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\pm_qe.ps1"
+
 set "DIR=%~dp0"
 set "LOG=%USERPROFILE%\Desktop\cai_loi.txt"
 set "LIST=%TEMP%\pm_list.txt"
@@ -77,7 +82,7 @@ if errorlevel 2 goto :giulai
 :xoa
 echo  Dang xoa file CaiPhanMem.bat (thu muc chua no giu nguyen)...
 echo ==========================================
-del /f /q "%LIST%" "%CHON%" "%TEMP%\pm_gui_raw.txt" "%TEMP%\pm_gui.ps1" 2>nul
+del /f /q "%LIST%" "%CHON%" "%TEMP%\pm_gui_raw.txt" "%TEMP%\pm_gui.ps1" "%TEMP%\pm_qe_raw.txt" "%TEMP%\pm_qe.ps1" 2>nul
 echo.
 echo Bam phim bat ky de ket thuc...
 pause >nul
@@ -403,3 +408,17 @@ goto :eof
 ::P|$form.Controls.AddRange(@($chkAll, $lbl, $lv, $ok, $cancel))
 ::P|UpdateCount
 ::P|[void]$form.ShowDialog()
+:: ============ TAT QUICKEDIT (PowerShell): cac dong ::Q| ============
+::Q|$sig = @'
+::Q|[DllImport("kernel32.dll")] public static extern System.IntPtr GetStdHandle(int n);
+::Q|[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(System.IntPtr h, out uint m);
+::Q|[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(System.IntPtr h, uint m);
+::Q|'@
+::Q|Add-Type -MemberDefinition $sig -Name Con -Namespace Win
+::Q|$h = [Win.Con]::GetStdHandle(-10)
+::Q|[uint32]$m = 0
+::Q|if ([Win.Con]::GetConsoleMode($h, [ref]$m)) {
+::Q|    if ($m -band 0x40) { $m = [uint32]($m -bxor 0x40) }
+::Q|    $m = [uint32]($m -bor 0x80)
+::Q|    [void][Win.Con]::SetConsoleMode($h, $m)
+::Q|}
