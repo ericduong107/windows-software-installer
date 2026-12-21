@@ -84,6 +84,8 @@ powershell -NoProfile -Command "$f=\"$env:TEMP\install.bat\"; irm https://raw.gi
 
 ### Command to install 4 software programs
 
+| Google Chrome, HWInfo, Unikey, Winrar
+
 CMD:
 
 ```bat

@@ -84,6 +84,8 @@ powershell -NoProfile -Command "$f=\"$env:TEMP\install.bat\"; irm https://raw.gi
 
 ### Lệnh cài 4 phần mềm
 
+| Google Chrome, HWInfo, Unikey, Winrar
+
 CMD:
 
 ```bat
