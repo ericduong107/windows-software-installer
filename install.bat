@@ -193,21 +193,58 @@ echo ==========================================
 echo  Cai Node.js qua nvm-windows: %NODES%
 echo ==========================================
 call :inst CoreyButler.NVMforWindows
-call :refreshpath
-where nvm >nul 2>&1
-if errorlevel 1 goto :nvmmissing
+call :findnvm
+if not defined NVMEXE goto :nvmmissing
+set "USEV="
 for %%v in (%NODES%) do call :nvmone %%v
-call nvm use %LASTNODE%
-goto :eof
-:nvmone
+for %%m in (24 22 20 26 16.20.2) do call :pickdef %%m
+if not defined USEV goto :eof
 echo.
-echo [Node] Dang cai Node.js %1 ...
-call nvm install %1
-set "LASTNODE=%1"
+echo [Node] Dat Node.js %USEV% lam mac dinh...
+"%NVMEXE%" use %USEV%
+echo     Xong. Mo CMD moi, go: node -v  hoac  nvm list
 goto :eof
+
+:pickdef
+if defined USEV goto :eof
+if defined NVF_%1 call set "USEV=%%NVF_%1%%"
+goto :eof
+
+:nvmone
+set "NV=%~1"
+set "NVFULL=%NV%"
+for /f "delims=" %%r in ('powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; $v=$env:NV; if($v -notmatch '^\d+\.\d+\.\d+$'){ try{ $j=Invoke-RestMethod 'https://nodejs.org/dist/index.json'; $m=$j | Where-Object { $_.version -like ('v'+$v+'.*') } | Select-Object -First 1; if($m){ $v=$m.version.TrimStart('v') } }catch{} }; $v"') do set "NVFULL=%%r"
+echo.
+echo [Node] Dang cai Node.js %NVFULL% (nvm hien tien trinh ben duoi)...
+"%NVMEXE%" install %NVFULL%
+"%NVMEXE%" list | find "%NVFULL%" >nul
+if errorlevel 1 goto :nvmoneloi
+set "NVF_%NV%=%NVFULL%"
+goto :eof
+:nvmoneloi
+echo     [!] Loi cai Node.js %NV%
+echo node:%NV% >> "%LOG%"
+set /a FAILS+=1
+goto :eof
+
+:findnvm
+set "NVMEXE="
+for /f "delims=" %%i in ('powershell -NoProfile -Command "foreach($s in 'Machine','User'){ $h=[Environment]::GetEnvironmentVariable('NVM_HOME',$s); if($h){ $h; break } }"') do set "NVM_HOME=%%i"
+for /f "delims=" %%i in ('powershell -NoProfile -Command "foreach($s in 'Machine','User'){ $h=[Environment]::GetEnvironmentVariable('NVM_SYMLINK',$s); if($h){ $h; break } }"') do set "NVM_SYMLINK=%%i"
+if defined NVM_HOME if exist "%NVM_HOME%\nvm.exe" set "NVMEXE=%NVM_HOME%\nvm.exe"
+if not defined NVMEXE for %%d in ("%LOCALAPPDATA%\nvm" "%APPDATA%\nvm" "%ProgramData%\nvm" "%ProgramFiles%\nvm") do if not defined NVMEXE if exist "%%~d\nvm.exe" call :setnvm "%%~d"
+if not defined NVMEXE goto :eof
+if not defined NVM_SYMLINK set "NVM_SYMLINK=%ProgramFiles%\nodejs"
+set "PATH=%NVM_HOME%;%NVM_SYMLINK%;%PATH%"
+goto :eof
+:setnvm
+set "NVM_HOME=%~1"
+set "NVMEXE=%~1\nvm.exe"
+goto :eof
+
 :nvmmissing
-echo [!] Chua tim thay nvm. Mo CMD moi roi tu chay: nvm install ^<so ban^>
-echo Node.js: chay nvm thu cong >> "%LOG%"
+echo [!] Khong tim thay nvm.exe sau khi cai. Khoi dong lai may roi mo CMD tu chay: nvm install ^<so ban^>
+echo Node.js (nvm khong tim thay) >> "%LOG%"
 set /a FAILS+=1
 goto :eof
 
@@ -244,7 +281,7 @@ echo [Winget 100%%] Da co winget.
 goto :eof
 
 :refreshpath
-for /f "delims=" %%p in ('powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User')"') do set "PATH=%%p;%PATH%"
+for /f "delims=" %%p in ('powershell -NoProfile -Command "[Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path','Machine')+';'+[Environment]::GetEnvironmentVariable('Path','User'))"') do set "PATH=%%p;%PATH%"
 set "PATH=%LOCALAPPDATA%\Microsoft\WindowsApps;%PATH%"
 for /d %%d in ("%ProgramFiles%\WindowsApps\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe") do set "PATH=%%d;%PATH%"
 goto :eof
@@ -254,7 +291,7 @@ goto :eof
 ::D|CocCoc.CocCoc|Coc Coc|Trinh duyet
 ::D|Brave.Brave|Brave|Trinh duyet
 ::D|Opera.Opera|Opera|Trinh duyet
-::D|VNG.ZaloPC|Zalo|Lien lac
+::D|VNGCorp.Zalo|Zalo|Lien lac
 ::D|Zoom.Zoom|Zoom|Lien lac
 ::D|Discord.Discord|Discord|Lien lac
 ::D|Telegram.TelegramDesktop|Telegram|Lien lac
