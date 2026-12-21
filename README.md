@@ -94,6 +94,7 @@ PowerShell or `Win + R`:
 
 ```powershell
 powershell -NoProfile -Command "$f=\"$env:TEMP\install4Software.bat\"; irm https://raw.githubusercontent.com/ericduong107/windows-software-installer/main/install4Software.bat -OutFile $f; Start-Process $f"
+```
 
 ## Offline Installers
 
